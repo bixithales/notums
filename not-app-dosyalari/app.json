@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "Not",
+    "slug": "not-app",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F5F6F8",
+    "splash": { "image": "./assets/splash-icon.png", "resizeMode": "contain", "backgroundColor": "#DFDFDF" },
+    "ios": { "supportsTablet": true, "requireFullScreen": true, "bundleIdentifier": "com.notatolyesi.app" },
+    "android": { "package": "com.notatolyesi.app", "adaptiveIcon": { "foregroundImage": "./assets/adaptive-icon.png", "backgroundColor": "#DFDFDF" } },
+    "web": { "favicon": "./assets/favicon.png" }
+  }
+}
