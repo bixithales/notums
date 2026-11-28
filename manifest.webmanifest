@@ -1,6 +1,6 @@
 {
-  "name": "NotAtölyesi",
-  "short_name": "Not",
+  "name": "uniquenot",
+  "short_name": "uniquenot",
   "description": "Kaynağından el çizimi not, test, klasik sınav ve bilgi kartı",
   "lang": "tr",
   "start_url": "/",
