@@ -13,11 +13,17 @@ const err = (status, error) => new Response(JSON.stringify({ error }), { status,
 
 export default async function handler(req) {
   const key = process.env.ANTHROPIC_API_KEY;
-  if (req.method === "GET") return new Response(JSON.stringify({ ok: true, anahtar_var: !!key, erisim_kodu_var: !!process.env.ACCESS_CODE, model: process.env.MODEL || "claude-haiku-5-5" }), { headers: { "content-type": "application/json" } });
+  if (req.method === "GET") return new Response(JSON.stringify({ ok: true, anahtar_var: !!key, giris_zorunlu: !!(process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY), erisim_kodu_var: !!process.env.ACCESS_CODE, model: process.env.MODEL || "claude-haiku-5-5" }), { headers: { "content-type": "application/json" } });
   if (req.method !== "POST") return err(405, "method");
   if (!key) return err(500, "ANTHROPIC_API_KEY tanımlı değil");
   const code = process.env.ACCESS_CODE;
-  if (code && req.headers.get("x-access-code") !== code) return err(401, "code");
+  const sbUrl = process.env.SUPABASE_URL, sbKey = process.env.SUPABASE_ANON_KEY;
+  if (sbUrl && sbKey) { // only signed-in users may generate
+    const auth = req.headers.get("authorization") || "";
+    if (!auth.startsWith("Bearer ")) return err(401, "login");
+    const u = await fetch(sbUrl.replace(/\/$/, "") + "/auth/v1/user", { headers: { authorization: auth, apikey: sbKey } });
+    if (!u.ok) return err(401, "login");
+  } else if (code && req.headers.get("x-access-code") !== code) return err(401, "code");
   const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "x";
   if (limited(ip)) return err(429, "rate");
   let body; try { body = await req.json(); } catch { return err(400, "json"); }
