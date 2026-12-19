@@ -11,6 +11,7 @@ module.exports=async({c,p,mode,aiRequests})=>{
  const fits=async()=>assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await text('Örnek ders').waitFor();
  if(await button('Tamam').count())await button('Tamam').click();
+ if(['study-pick','study-attach','study-canvas-files'].includes(mode))return require('./sources-test.cjs')({c,p,mode,aiRequests,button,text,shot,fits});
  if(mode==='study-settings'){
   await button('Takvim').click();await p.locator('.ag-calendar').waitFor();
   assert.equal(await p.locator('html').getAttribute('data-look'),'book');

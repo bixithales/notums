@@ -211,6 +211,7 @@ one('&&A("changeStrokeWidth"),(e.activeTool.type==="freedraw"', '&&A("changeStro
 require('./defter-koruma.cjs')(one,js);
 require('./tuval.cjs')(one,js);
 require('./study.cjs')(one,js);
+require('./sources.cjs')(one,js);
 const checkConfig = `if (!window.NOT_CONFIG?.supabaseUrl || !window.NOT_CONFIG?.supabaseAnonKey) {
  const screen = document.createElement('main');
  screen.className = 'authwrap';
@@ -241,7 +242,7 @@ const skin=content.replace(/([^{}]+)\{([^{}]*)\}/g,(whole,sel,rules)=>{
 });
 put('app.css',prefix+skin);
 const html=upstream('index.html').replace('#F5F6F8','#ffffff').replace('href="app.css">','href="app.css">\n<link rel="stylesheet" href="paper.css">\n<script src="paper.js"></script>\n<link rel="stylesheet" href="agenda.css">\n<script src="agenda.js"></script>\n<link rel="stylesheet" href="solve.css">\n<script src="solve.js"></script>\n<link rel="stylesheet" href="studio.css">\n<script src="studio.js"></script>\n<link rel="stylesheet" href="nook.css">\n<script src="nook.js"></script>\n<link rel="stylesheet" href="ink.css">\n<script src="ink.js"></script>');
-put('index.html',html.replace('</head>','<link rel="stylesheet" href="study.css">\n<script src="study.js"></script>\n</head>'));
+put('index.html',html.replace('</head>','<link rel="stylesheet" href="study.css">\n<script src="sources.js"></script>\n<script src="study.js"></script>\n</head>'));
 put('manifest.webmanifest',upstream('manifest.webmanifest').replace('Kaynağından el çizimi not, test, klasik sınav ve bilgi kartı','Derslerini, projelerini ve günlük notlarını kişiselleştirebildiğin defterlerde düzenle.').replaceAll('#F5F6F8','#ffffff'));
 for(const [name,body] of files){
  const output=path.join(root,name);

@@ -1,7 +1,7 @@
 // Only public web assets. User data and external requests are never cached here.
-const CACHE = "notums-ui-v18";
+const CACHE = "notums-ui-v19";
 const modules = ["paper","agenda","solve","studio","ink","nook","study"];
-const shell = new Set(["/","/index.html","/app.js","/app.css","/config.js",
+const shell = new Set(["/","/index.html","/app.js","/sources.js","/app.css","/config.js",
   "/manifest.webmanifest","/pdf.worker.min.js","/icon-180.png","/icon-192.png",
   "/icon-512.png","/icon-maskable.png",
   ...modules.flatMap(name => ["/"+name+".js","/"+name+".css"])]);

@@ -1,9 +1,10 @@
 /* Tuval · native Excalidraw pages and the same topic records as the notebook. */
-window.UniStudio=function({R,Dialog,Confirm,Menu,load,remove,pdf,render,pages,types,colors,star,trash,goIcon,downloadIcon,makeId}){
+window.UniStudio=function({Sources,R,Dialog,Confirm,Menu,load,remove,pdf,render,pages,types,colors,star,trash,goIcon,downloadIcon,makeId}){
  const {createElement:h,useState:state,useEffect:effect,useRef:ref}=R
  const el=(tag,cls,...kids)=>h(tag,{className:cls},...kids)
  const div=(cls,...kids)=>el('div',cls,...kids),sp=(cls,...kids)=>el('span',cls,...kids)
  const path={
+   attach:'M20 11 11 20a6 6 0 0 1-8-8L13 2a4 4 0 0 1 6 6L9 18a2 2 0 1 1-3-3l9-9',
    width:'M3 4v16M21 4v16M6 12h12m-9-3-3 3 3 3m6-6 3 3-3 3',
    restore:'M3 10a9 9 0 1 1 2 8M3 4v6h6',
    touch:'M8 13V5a1.6 1.6 0 1 1 3.2 0v5-7a1.55 1.55 0 0 1 3.1 0v7-5a1.55 1.55 0 1 1 3.1 0v6-3a1.55 1.55 0 0 1 3.1 0v6c0 4.3-2.6 7.5-7.3 7.5-3.3 0-4.7-1.6-6.6-4.1l-3.2-4.2c-1.2-1.8.8-3.6 2.4-2.3L8 13Z',
@@ -56,18 +57,31 @@ window.UniStudio=function({R,Dialog,Confirm,Menu,load,remove,pdf,render,pages,ty
    return div('st-papers',...order.map(k=>button('st-option st-'+k,label(k),()=>choose(k),
      h(R.Fragment,null,pattern(k),sp('',label(k,true)),k===current&&icon('check',13)),{key:k,'aria-pressed':k===current,'data-kind':k})))
  }
- function Create({ctx,initial,close}){
+ function Create({ctx,initial,close,file}){
+   const [busy,report]=state(''),[error,fail]=state('')
+   const lock=ref(false)
    const all=ctx.state.courses
-   const [course,setCourse]=state(all[0]?.id||''),[topic,setTopic]=state(''),[name,setName]=state(''),[book,setBook]=state(''),[paper,setPaper]=state(initial)
+   const [course,setCourse]=state(all[0]?.id||''),[topic,setTopic]=state(''),[name,setName]=state(file?.name.replace(/\.[^.]+$/,'')||''),[book,setBook]=state(''),[paper,setPaper]=state(initial)
    const current=all.find(c=>c.id===course),chosen=current?.topics?.find(t=>t.id===topic),existing=!!chosen?.hasOwn
    const valid=(!!current||!!book.trim())&&(!!chosen||!!name.trim())
-   const start=()=>{
-     if(!valid)return
+   const start=async()=>{
+     if(!valid||lock.current)return
      const cid=current?.id||makeId('c'),tid=chosen?.id||makeId('t')
-     if(!chosen)ctx.update(d=>{
+     let imported
+     if(file){
+      lock.current=true;report('Belge hazırlanıyor…');fail('')
+      try{
+       const scene=await Sources.importFile(file,report)
+       imported={id:makeId('src'),name:file.name,ids:pages(scene).map(pg=>pg.fileId)}
+       report('Kaydediliyor…')
+       if(!await Sources.saveCanvas(tid,{elements:scene.elements,files:scene.files,lines:scene.lines}))throw Error()
+      }catch{fail('Belge eklenemedi. Dosya biçimini, boyutunu ve bağlantını kontrol et.');report('');lock.current=false;return}
+     }
+     if(!chosen||file)ctx.update(d=>{
        if(!current)d.courses.push({id:cid,name:book.trim(),color:'indigo',exams:[],topics:[]})
        const c=d.courses.find(c=>c.id===cid)
-       c.topics.unshift({id:tid,name:name.trim(),updated:Date.now(),paper,outputs:{}})
+       if(!chosen)c.topics.unshift({id:tid,name:name.trim(),updated:Date.now(),paper,outputs:{}})
+       if(file){const topic=c.topics.find(t=>t.id===tid);topic.hasOwn=true;topic.canvasImports=[imported];topic.canvasAt=topic.updated=Date.now()}
      })
      close()
      ctx.go('own',{topicId:tid,from:'canvas',...(!existing?{ownPaper:paper}:{})})
@@ -75,13 +89,14 @@ window.UniStudio=function({R,Dialog,Confirm,Menu,load,remove,pdf,render,pages,ty
    const select=(value,change,items)=>h('select',{value,onChange:e=>change(e.target.value)},...items.map(([v,title])=>h('option',{value:v,key:v},title)))
    const input=(v,fn,hint)=>h('input',{autoFocus:hint!=='Örn. Kuvvet ve hareket'||!!current,value:v,placeholder:hint,onChange:e=>fn(e.target.value),onKeyDown:e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing){e.preventDefault();start()}}})
    const field=(text,node)=>el('label','field',sp('',text),node)
-   return h(Dialog,{title:'Yeni tuval',onClose:close,actions:h(R.Fragment,null,
-    button('st-light','Vazgeç',close,'Vazgeç'),button('st-main','Tuvali aç',start,h(R.Fragment,null,icon(existing?'open':'pen',17),existing?'Mevcut tuvali aç':'Tuvali aç'),{disabled:!valid}))},
+   return h(Dialog,{title:file?'Belgeyle tuval oluştur':'Yeni tuval',onClose:busy?()=>{}:close,actions:h(R.Fragment,null,
+    button('st-light','Vazgeç',close,'Vazgeç',{disabled:!!busy}),button('st-main','Tuvali aç',start,h(R.Fragment,null,icon(existing?'open':'pen',17),busy||(existing?'Mevcut tuvali aç':'Tuvali aç')),{disabled:!valid||!!busy}))},
     div('st-create',
-     !existing?div('st-choose',el('b','','Kâğıt'),h(Papers,{current:paper,choose:setPaper})):el('p','st-found','Bu konuda zaten bir tuval var. Açtığında kaldığın yerden devam edebilirsin.'),
+     error&&el('p','warnbox',error),
+     file?el('p','st-found',file.name):!existing?div('st-choose',el('b','','Kâğıt'),h(Papers,{current:paper,choose:setPaper})):el('p','st-found','Bu konuda zaten bir tuval var. Açtığında kaldığın yerden devam edebilirsin.'),
      field('Defter',select(course,v=>{setCourse(v);setTopic('')},[...all.map(c=>[c.id,c.name]),['','Yeni defter…']])),
      !current&&field('Yeni defterin adı',input(book,setBook,'Örn. Fizik')),
-     current?.topics?.length?field('Konu',select(topic,setTopic,[['','Yeni konu…'],...current.topics.map(t=>[t.id,t.name+(t.hasOwn?' · Tuvali var':'')])])):null,
+     current?.topics?.length?field('Konu',select(topic,setTopic,[['','Yeni konu…'],...current.topics.filter(t=>!file||!t.hasOwn).map(t=>[t.id,t.name+(t.hasOwn?' · Tuvali var':'')])])):null,
      !chosen&&field('Konunun adı',input(name,setName,'Örn. Kuvvet ve hareket'))
     ))
  }
@@ -136,6 +151,7 @@ window.UniStudio=function({R,Dialog,Confirm,Menu,load,remove,pdf,render,pages,ty
     ]}))
  }
  function Gallery({ctx}){
+   const [file,upload]=state(null),input=ref(null)
    const key='uniquenot.tuval.gorunum'
    const [initial,choose]=state(''),[pending,ask]=state(null),[query,search]=state(''),[mode,layout]=state(()=>{try{return localStorage.getItem(key)==='list'?'list':'grid'}catch{return 'grid'}})
    const all=ctx.state.courses.flatMap(c=>(c.topics||[]).filter(t=>t.hasOwn).map(t=>({t,c})))
@@ -145,11 +161,14 @@ window.UniStudio=function({R,Dialog,Confirm,Menu,load,remove,pdf,render,pages,ty
    const view=k=>{layout(k);try{localStorage.setItem(key,k)}catch{}}
    const erase=()=>{
     remove(pending.id,'own')
-    ctx.update(d=>{for(const c of d.courses){const t=c.topics.find(t=>t.id===pending.id);if(t){t.hasOwn=false;delete t.canvasPinned;delete t.canvasAt;break}}})
+    ctx.update(d=>{for(const c of d.courses){const t=c.topics.find(t=>t.id===pending.id);if(t){t.hasOwn=false;delete t.canvasImports;delete t.canvasPinned;delete t.canvasAt;break}}})
    }
    return el('main','st-page page rise',
     div('st-top',div('st-head',el('h1','','Tuval',h(star)),el('p','','Çizime başlamak için bir kâğıt seç.')),
-     button('st-main','Yeni tuval',()=>choose('kareli'),h(R.Fragment,null,icon('plus',20),'Yeni tuval'))),
+     div('sr-tools',h('input',{type:'file',hidden:true,ref:input,accept:Sources.accept,onChange:e=>{
+      const f=e.target.files[0];e.target.value='';if(f){upload(f);choose('bos')}
+     }}),button('st-action','Belge ekle',()=>input.current.click(),h(R.Fragment,null,icon('attach',18),'Belge ekle')),
+     button('st-main','Yeni tuval',()=>choose('kareli'),h(R.Fragment,null,icon('plus',20),'Yeni tuval')))),
     h('section',{className:'st-samples','aria-label':'Kâğıt seçerek başla'},...order.map(k=>h(Sample,{key:k,paper:k,open:choose}))),
     el('section','st-history',div('st-tools',el('h2','','Tuvallerim',sp('st-count',filtered.length)),
      all.length>0&&div('st-filters',div('st-search',icon('search',18),h('input',{type:'search','aria-label':'Tuval ara',placeholder:'Tuval veya defter ara',value:query,onChange:e=>search(e.target.value)})),
@@ -157,7 +176,7 @@ window.UniStudio=function({R,Dialog,Confirm,Menu,load,remove,pdf,render,pages,ty
      !all.length?div('st-zero',div('st-zero-sketch',icon('pen',29)),div('',el('h3','','İlk çizimin için bir kâğıt seç'),el('p','','Çizdiğin sayfalar burada ve seçtiğin defterde görünür.'))):
      !filtered.length?div('st-zero',icon('search',25),el('p','','Aramanla eşleşen bir tuval yok.'),button('st-light','Aramayı temizle',()=>search(''),'Aramayı temizle')):
      div('st-gallery st-'+mode,...filtered.map(({c,t})=>h(Card,{key:t.id,c,t,ctx,del:()=>ask(t)})))),
-    initial&&h(Create,{ctx,initial,close:()=>choose('')}),
+    initial&&h(Create,{ctx,initial,file,close:()=>{choose('');upload(null)}}),
     pending&&h(Confirm,{title:'Tuvali sil',text:'“'+pending.name+'” tuvalindeki çizimler kalıcı olarak silinecek. Konu ve diğer notlar korunacak.',onOk:erase,onClose:()=>ask(null)})
    )
  }
@@ -176,11 +195,15 @@ window.UniStudio=function({R,Dialog,Confirm,Menu,load,remove,pdf,render,pages,ty
   }
   const bounds=z=>{
    const first=sheets[0],end=sheets[sheets.length-1],inset=(w-first.width*scale)/2
-   const right=inset-first.x*z,left=w-inset-(first.x+first.width)*z
-   const start=top-first.y*z,finish=h-bottom-(end.y+end.height)*z
+   const margin=Math.max(inset,(w-first.width*z)/2)
+   const right=margin-first.x*z,left=w-margin-(first.x+first.width)*z
+   const padding=Math.max(0,(h-top-bottom-(end.y+end.height-first.y)*z)/2)
+   const start=top+padding-first.y*z,finish=h-bottom-padding-(end.y+end.height)*z
    return {left:Math.min(right,left),right,start,finish:Math.min(start,finish)}
   }
-  const limit=z=>clamp(z,scale,Math.max(scale,Math.min(4,scale*5)))
+  const pageFit=sheet=>Math.min(scale,Math.max(40,h-top-bottom)/sheet.height)
+  let floor=.04,lastScale,lastHeight
+  const limit=z=>clamp(z,floor,Math.max(scale,Math.min(4,scale*5)))
   const constrain=v=>{
    const z=limit(v.z),b=bounds(z)
    return {x:clamp(v.x,b.left,b.right),y:clamp(v.y,b.finish,b.start),z}
@@ -226,11 +249,17 @@ window.UniStudio=function({R,Dialog,Confirm,Menu,load,remove,pdf,render,pages,ty
     if(!previous&&navigator.maxTouchPoints>0&&a.activeTool.type==='selection'){
      api.setActiveTool({type:'freedraw'})
     }
-    if(!previous||!oldW){v={z:scale,x:(w-first.width*scale)/2-first.x*scale,y:top-first.y*scale}}
+    if(!previous||!oldW){
+     const z=first.fileId?.startsWith('dp')?pageFit(first):scale
+     v={z,x:(w-first.width*z)/2-first.x*z,y:top-first.y*z}
+    }
     else {
      const z=limit(raw.z*scale/oldScale)
      v={z,x:w/2-(oldW/2-raw.x)*z/raw.z,y:top-(oldTop-raw.y)*z/raw.z}
     }
+   }
+   if(previous!==sheets.length||w!==a.width||h!==a.height||scale!==lastScale||h!==lastHeight){
+    floor=Math.min(...sheets.map(pageFit))*.55;lastScale=scale;lastHeight=h
    }
    v=constrain(v)
    const mid=(h/2-v.y)/v.z
@@ -258,7 +287,12 @@ window.UniStudio=function({R,Dialog,Confirm,Menu,load,remove,pdf,render,pages,ty
    rail.setAttribute('aria-valuenow',String(Math.round(100*ratio)))
    rail.setAttribute('aria-valuetext','Sayfa '+(lo+1)+' / '+sheets.length)
    if(v.z!==raw.z||Math.abs(v.x-raw.x)>.02||Math.abs(v.y-raw.y)>.02)paint(v)
-   if(previous&&previous<sheets.length)jump(sheets.length-1)
+   if(previous&&previous<sheets.length){
+    const added=sheets[previous]
+    if(added.fileId?.startsWith('dp')){
+     const z=pageFit(added);glide({z,x:(w-added.width*z)/2-added.x*z,y:top-added.y*z})
+    }else jump(sheets.length-1)
+   }
   }
   function coast(dx,dy){
    if(motion.matches||Math.hypot(dx,dy)<.09)return
@@ -374,7 +408,7 @@ window.UniStudio=function({R,Dialog,Confirm,Menu,load,remove,pdf,render,pages,ty
   return {turn:step=>jump(active+step),reset,dispose(){reset();listeners.abort();unsubscribe?.()}}
  }
 
- function Toolbar({ctx,topic,doc,editor,surface,back,status,paper,change,add,explain,progress,download,canChange=true,restore}){
+ function Toolbar({ctx,topic,doc,editor,surface,back,status,paper,change,add,append,explain,progress,download,canChange=true,restore}){
   const [focus,setFocus]=state(false),[open,setOpen]=state(false),[page,number]=state(0),[count,total]=state(1)
   const host=ref(null),paperButton=ref(null)
   effect(()=>{
@@ -395,17 +429,26 @@ window.UniStudio=function({R,Dialog,Confirm,Menu,load,remove,pdf,render,pages,ty
    frame=requestAnimationFrame(listen)
    return ()=>{cancelAnimationFrame(frame);detachInk?.();controls.current?.dispose();controls.current=null}
   },[doc,editor,surface])
+  const fileInput=ref(null),[importing,report]=state('')
+  const attach=async e=>{
+   const file=e.target.files[0];e.target.value='';if(!file||importing)return
+   report('Ekleniyor…')
+   try{await append(file,report)}catch{ctx.toast('Dosya eklenemedi. PDF veya görsel seç.')}
+   finally{report('')}
+  }
   const turn=step=>controls.current?.turn(step)
   const ready=!!doc
   const scroll=h('div',{className:'st-rail',role:'scrollbar','aria-controls':'st-paper-view','aria-label':'Sayfaları kaydır','aria-orientation':'vertical','aria-valuemin':0,'aria-valuemax':100,ref:rail,tabIndex:0},sp('st-thumb'))
   return h(R.Fragment,null,scroll,focus?small('st-unfocus','Araç çubuğunu göster','shrink',()=>setFocus(false)):el('header','st-bar',
-   small('st-back','Geri dön','back',back),
-   div('st-identity',el('strong','',topic.name),h('small',{className:status.includes('medi')?'st-save-error':''},icon(status==='Kaydedildi'?'check':'paper',14),status)),
+   small('st-back','Geri dön','back',back,{disabled:!!importing}),
+   div('st-identity',el('strong','',topic.name),h('small',{className:status.includes('medi')?'st-save-error':''},icon(status==='Kaydedildi'?'check':'paper',14),importing||status)),
    div('st-bar-actions',
     count>1&&div('st-nav',small('','Önceki sayfa','prev',()=>turn(-1),{disabled:!page}),sp('',page+1,' / ',count),small('','Sonraki sayfa','next',()=>turn(1),{disabled:page>=count-1})),
     canChange&&h('div',{className:'st-paper-wrap',ref:host},
      button('st-paper-toggle','Kâğıt değiştir',()=>setOpen(!open),h(R.Fragment,null,pattern(paper),sp('st-action-name',label(paper,true)),icon('down',15)),{ref:paperButton,disabled:!ready,'aria-expanded':open}),
      open&&div('st-pop',el('strong','','Kâğıt türü'),h(Papers,{current:paper,choose:k=>{if(k!==paper)change(k);setOpen(false);paperButton.current?.focus()}}))),
+    h('input',{type:'file',hidden:true,ref:fileInput,accept:Sources.accept,onChange:attach}),
+    small('sr-append','Belge ekle','attach',()=>fileInput.current.click(),{disabled:!ready||!!importing}),
     button('st-action st-plus','Sayfa ekle',add,h(R.Fragment,null,icon('page'),sp('st-action-name','Sayfa ekle')),{disabled:!ready}),
     button('st-action st-explain','Basitçe anlat',explain,h(R.Fragment,null,icon('light'),sp('st-action-name','Basitçe anlat')),{disabled:!ready}),
     button('st-main st-export','PDF indir',download,h(R.Fragment,null,icon('pdf',18),sp('st-action-name',progress||'PDF indir')),{disabled:!ready||!!progress}),

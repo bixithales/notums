@@ -25,7 +25,7 @@ async function test(b,mode){
    const n=u.pathname==='/'?'index.html':u.pathname.slice(1);
    if(study&&n==='api/claude'){
      const prompt=route.request().postDataJSON().prompt;aiRequests.push(prompt);
-     const text=prompt.includes('JSON ver')?JSON.stringify({title:'Hücre zarı',subtitle:'Taşıma mekanizmaları',sections:[{head:'Difüzyon',lines:['Maddeler yoğunluk farkıyla hareket eder.','ATP harcanmaz.']},{head:'Aktif taşıma',lines:['Enerji gerektirir.','Örnek olarak sodyum pompası.']}]}):'Difüzyon enerji harcamaz.';
+     const text=mode==='study-pick'?JSON.stringify({title:'Örnek not',sections:[{head:'Örnek bölüm',theme:'blue'}],blocks:[{type:'box',title:'',lines:['Deneme']}]}) :prompt.includes('JSON ver')?JSON.stringify({title:'Hücre zarı',subtitle:'Taşıma mekanizmaları',sections:[{head:'Difüzyon',lines:['Maddeler yoğunluk farkıyla hareket eder.','ATP harcanmaz.']},{head:'Aktif taşıma',lines:['Enerji gerektirir.','Örnek olarak sodyum pompası.']}]}):'Difüzyon enerji harcamaz.';
      const chunk={type:'content_block_delta',delta:{text}};
      return route.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify(chunk)+'\n\n'});
    }
@@ -158,7 +158,7 @@ async function test(b,mode){
 (async()=>{
  const b=await chromium.launch({channel:'chrome',headless:true});
  try{
- const cases=process.argv.length>2?process.argv.slice(2):['good','new','error','stale','reject','malformed','missing-with-cache','unconfigured','login','scene-missing','scene-fail','scene-save','scene-error-save','tablet','phone','study-doc','study-import','study-mobile','study-settings','study-chat','study-shelf','study-direct','study-photo'];
+ const cases=process.argv.length>2?process.argv.slice(2):['good','new','error','stale','reject','malformed','missing-with-cache','unconfigured','login','scene-missing','scene-fail','scene-save','scene-error-save','tablet','phone','study-doc','study-import','study-mobile','study-settings','study-chat','study-shelf','study-direct','study-photo','study-pick','study-attach','study-canvas-files'];
  for(let i=0;i<cases.length;i+=3){
   const batch=await Promise.allSettled(cases.slice(i,i+3).map(async m=>{await test(b,m);console.log('OK',m)}));
   batch.forEach(r=>{if(r.status==='rejected')process.exitCode=1})

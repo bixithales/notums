@@ -93,3 +93,35 @@
  .sd-card{padding:5px}.sd-feed{padding-inline:0}
 }
 @media(max-height:590px){.sd-chat.page{min-height:465px}.sd-first .sd-badge,.sd-suggest{display:none}}
+
+/* Source selection, attachments and compact tablet controls */
+.sr-picker,.sr-list,.sr-row span{display:grid;gap:12px;min-width:0}
+.sr-list{gap:7px;max-height:40dvh;overflow:auto}
+.sr-row,.sr-load{display:flex;align-items:center;gap:12px;padding:13px;border-radius:13px;border:1px solid var(--bd);cursor:pointer}
+.sr-row:has(input:checked){border-color:var(--pri);background:var(--pri-s)}
+.sr-row input{width:17px;height:17px;accent-color:var(--pri);flex:none}
+.sr-row span{gap:4px;overflow-wrap:anywhere}
+.sr-row b,.sr-picker p,.sr-load{font-size:14px}
+.sr-row small{font-size:12px;color:var(--fg3)}
+.sr-load{position:relative;justify-content:center;border-style:dashed;color:var(--pri)}
+.sr-load input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.sr-load:focus-within{outline:2px solid var(--pri)}
+.sr-tools,.sr-context{display:flex;align-items:center;gap:8px;min-width:0}
+.sr-context{justify-content:flex-end;flex:1}
+.sr-context .sr-attach{white-space:nowrap;flex:none;font-size:13px}
+.sr-context select{max-width:min(60%,310px);flex:1}
+.sr-caption{display:block;max-width:100%;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;color:var(--pri);font-size:11px;margin-bottom:3px}
+.sd-compose,.sd-context,.panel .cardhead>div:first-child{min-width:0;overflow-wrap:anywhere}
+.sd-context,.sd-feed,.sd-msg,.sd-write{min-width:0}
+.sr-tools input[hidden],.sr-context input[hidden],.st-bar-actions input[hidden]{display:none!important}
+@media(max-width:740px){
+ .st-top{flex-wrap:wrap}.sr-tools .st-btn{min-height:42px}
+ .st-editor .st-bar-actions{max-width:100%;overflow-x:auto;scrollbar-width:none}
+ .st-editor .st-bar-actions>*{flex:none}
+ .st-editor .st-bar .st-pop{position:fixed;left:10px;top:96px;right:auto}
+}
+@media(max-width:620px){
+ .sr-context{width:100%;justify-content:space-between}
+ .sr-context select{max-width:100%;width:0}
+ .sd-context{gap:2px}.sr-context .sr-attach{min-height:36px}
+}
