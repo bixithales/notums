@@ -5,6 +5,7 @@ window.UniStudio=function({R,Dialog,Confirm,Menu,load,remove,pdf,render,pages,ty
  const div=(cls,...kids)=>el('div',cls,...kids),sp=(cls,...kids)=>el('span',cls,...kids)
  const path={
    width:'M3 4v16M21 4v16M6 12h12m-9-3-3 3 3 3m6-6 3 3-3 3',
+   restore:'M3 10a9 9 0 1 1 2 8M3 4v6h6',
    touch:'M8 13V5a1.6 1.6 0 1 1 3.2 0v5-7a1.55 1.55 0 0 1 3.1 0v7-5a1.55 1.55 0 1 1 3.1 0v6-3a1.55 1.55 0 0 1 3.1 0v6c0 4.3-2.6 7.5-7.3 7.5-3.3 0-4.7-1.6-6.6-4.1l-3.2-4.2c-1.2-1.8.8-3.6 2.4-2.3L8 13Z',
    plus:'M5 12h14M12 5v14',
    search:'M17.5 10.5a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM16 16l5 5',
@@ -161,7 +162,7 @@ window.UniStudio=function({R,Dialog,Confirm,Menu,load,remove,pdf,render,pages,ty
    )
  }
  // Paper coordinates stay native. Only the viewport is moved, in CSS pixels.
- function bindPaper(api,surface,rail,mode,onPage){
+ function bindPaper(api,surface,rail,onPage){
   const clamp=(v,a,b)=>Math.max(a,Math.min(v,b)), touches=new Map(),ignored=new Set()
   const motion=window.matchMedia('(prefers-reduced-motion: reduce)')
   const listeners=new AbortController()
@@ -209,11 +210,6 @@ window.UniStudio=function({R,Dialog,Confirm,Menu,load,remove,pdf,render,pages,ty
    const sheet=sheets[index];if(!sheet)return
    const v=read();glide({...v,y:top-sheet.y*v.z})
   }
-  const fit=()=>{
-   if(!sheets.length)return
-   const v=read()
-   glide(focus(v,scale,w/2,top))
-  }
   const change=()=>{
    const a=api.getAppState()
    if(!a.width||!a.height||a.isLoading)return
@@ -227,6 +223,9 @@ window.UniStudio=function({R,Dialog,Confirm,Menu,load,remove,pdf,render,pages,ty
     w=a.width;h=a.height;top=h<500?66:78;bottom=h<500?56:76
     scale=(w-(w<580?26:w<1100?44:84))/first.width
     clear()
+    if(!previous&&navigator.maxTouchPoints>0&&a.activeTool.type==='selection'){
+     api.setActiveTool({type:'freedraw'})
+    }
     if(!previous||!oldW){v={z:scale,x:(w-first.width*scale)/2-first.x*scale,y:top-first.y*scale}}
     else {
      const z=limit(raw.z*scale/oldScale)
@@ -300,7 +299,6 @@ window.UniStudio=function({R,Dialog,Confirm,Menu,load,remove,pdf,render,pages,ty
    if(pen!=null||performance.now()<blockUntil||touches.size>=2||Math.min(e.width,e.height)>48){
     ignored.add(e.pointerId);cancel(e);return
    }
-   if(!mode.current)return
    cancel(e)
    try{e.target.setPointerCapture(e.pointerId)}catch{}
    touches.set(e.pointerId,point(e));base()
@@ -367,16 +365,16 @@ window.UniStudio=function({R,Dialog,Confirm,Menu,load,remove,pdf,render,pages,ty
   on(window,'pointerdown',down);on(window,'pointermove',move);on(window,'pointerup',up);on(window,'pointercancel',up)
   on(window,'wheel',wheel)
   for(const kind of ['touchstart','touchmove','touchend','touchcancel','gesturestart','gesturechange','gestureend']){
-   on(window,kind,e=>{if(canvas(e)&&mode.current&&e.changedTouches?.[0]?.touchType!=='stylus')cancel(e)})
+   on(window,kind,e=>{if(canvas(e)&&e.changedTouches?.[0]?.touchType!=='stylus')cancel(e)})
   }
   const reset=()=>{clear();release();touches.clear();ignored.clear();pen=null;last=null}
   on(window,'blur',reset);on(document,'visibilitychange',reset)
   const unsubscribe=api.onChange(change)
   change()
-  return {fit,turn:step=>jump(active+step),reset,dispose(){reset();listeners.abort();unsubscribe?.()}}
+  return {turn:step=>jump(active+step),reset,dispose(){reset();listeners.abort();unsubscribe?.()}}
  }
 
- function Toolbar({ctx,topic,doc,editor,surface,back,status,paper,change,add,explain,progress,download}){
+ function Toolbar({ctx,topic,doc,editor,surface,back,status,paper,change,add,explain,progress,download,canChange=true,restore}){
   const [focus,setFocus]=state(false),[open,setOpen]=state(false),[page,number]=state(0),[count,total]=state(1)
   const host=ref(null),paperButton=ref(null)
   effect(()=>{
@@ -386,22 +384,13 @@ window.UniStudio=function({R,Dialog,Confirm,Menu,load,remove,pdf,render,pages,ty
    return ()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape)}
   },[open,focus])
   const controls=ref(null),rail=ref(null)
-  const [pan,enable]=state(()=>{try{return localStorage.getItem('uniquenot.tuval.parmak')!=='draw'}catch{return true}})
-  const mode=ref(pan)
-  const toggle=()=>{
-   const next=!pan
-   mode.current=next;enable(next);controls.current?.reset()
-   if(!next&&editor.current?.getAppState().penMode)editor.current.updateScene({appState:{penMode:false}})
-   try{localStorage.setItem('uniquenot.tuval.parmak',next?'pan':'draw')}catch{}
-   ctx.toast(next?'Tek parmakla kaydır, iki parmakla yakınlaştır.':'Parmağınla seçili aracı kullanabilirsin.')
-  }
   effect(()=>{
    if(!doc)return
    let frame,detachInk
    const listen=()=>{
     if(!editor.current||!surface.current||!rail.current){frame=requestAnimationFrame(listen);return}
     detachInk=editor.current.inkConnect(editor.current,surface.current,R)
-    controls.current=bindPaper(editor.current,surface.current,rail.current,mode,(i,n)=>{number(i);total(n)})
+    controls.current=bindPaper(editor.current,surface.current,rail.current,(i,n)=>{number(i);total(n)})
    }
    frame=requestAnimationFrame(listen)
    return ()=>{cancelAnimationFrame(frame);detachInk?.();controls.current?.dispose();controls.current=null}
@@ -414,15 +403,13 @@ window.UniStudio=function({R,Dialog,Confirm,Menu,load,remove,pdf,render,pages,ty
    div('st-identity',el('strong','',topic.name),h('small',{className:status.includes('medi')?'st-save-error':''},icon(status==='Kaydedildi'?'check':'paper',14),status)),
    div('st-bar-actions',
     count>1&&div('st-nav',small('','Önceki sayfa','prev',()=>turn(-1),{disabled:!page}),sp('',page+1,' / ',count),small('','Sonraki sayfa','next',()=>turn(1),{disabled:page>=count-1})),
-    div('st-travel',
-     button('st-finger',pan?'Parmakla çizime geç':'Parmakla kaydırmaya geç',toggle,h(R.Fragment,null,icon(pan?'touch':'pen',18),sp('',pan?'Kaydır':'Çiz')),{'aria-pressed':pan,disabled:!ready}),
-     small('st-fit','Genişliğe sığdır','width',()=>controls.current?.fit(),{disabled:!ready})),
-    h('div',{className:'st-paper-wrap',ref:host},
+    canChange&&h('div',{className:'st-paper-wrap',ref:host},
      button('st-paper-toggle','Kâğıt değiştir',()=>setOpen(!open),h(R.Fragment,null,pattern(paper),sp('st-action-name',label(paper,true)),icon('down',15)),{ref:paperButton,disabled:!ready,'aria-expanded':open}),
      open&&div('st-pop',el('strong','','Kâğıt türü'),h(Papers,{current:paper,choose:k=>{if(k!==paper)change(k);setOpen(false);paperButton.current?.focus()}}))),
     button('st-action st-plus','Sayfa ekle',add,h(R.Fragment,null,icon('page'),sp('st-action-name','Sayfa ekle')),{disabled:!ready}),
     button('st-action st-explain','Basitçe anlat',explain,h(R.Fragment,null,icon('light'),sp('st-action-name','Basitçe anlat')),{disabled:!ready}),
     button('st-main st-export','PDF indir',download,h(R.Fragment,null,icon('pdf',18),sp('st-action-name',progress||'PDF indir')),{disabled:!ready||!!progress}),
+    restore&&small('st-restore','Orijinale dön','restore',restore),
     small('st-focus','Odak modu','expand',()=>{setOpen(false);setFocus(true)}))))
  }
  return {Gallery,Toolbar}

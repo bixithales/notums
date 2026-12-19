@@ -72,16 +72,17 @@ window.UniAgenda = function({R,dialog,days,exams,outputs,snippets,id,star,types,
  function getStyle(key){
   try{return JSON.parse(localStorage.getItem(key)||'{}')||{}}catch{return {}}
  }
- function useSkin(widgets=false){
+ function useSkin(widgets=false,passive=false){
   const choices=widgets?widgetLooks:looks;
   const key=widgets?(window.__lookDemo?'uniquenot.demo.widgets.v1':'uniquenot.widgets.v1'):styleKey;
   const [pref,set]=state(()=>{
    const saved=getStyle(key),old=widgets?getStyle(styleKey):saved;
-   const mode=saved.mode??(!window.__lookDemo&&widgets?old.mode:null);
-   return {mode:Object.hasOwn(choices,mode)?mode:widgets?'topic':window.__lookDemo?'glass':'book',
+   const mode=saved.mode;
+   return {mode:Object.hasOwn(choices,mode)?mode:'book',
     alpha:Math.min(85,Math.max(10,Number(saved.alpha??old.alpha)||64)),topicId:saved.topicId}
   });
   R.useLayoutEffect(()=>{
+    if(passive)return;
     const el=document.documentElement;
     el.dataset.look=pref.mode;el.style.setProperty('--ice',((100-pref.alpha)/100).toFixed(2));
     try{localStorage.setItem(key,JSON.stringify(pref))}catch{}
@@ -103,14 +104,14 @@ window.UniAgenda = function({R,dialog,days,exams,outputs,snippets,id,star,types,
   return h('div',{className:'planet-art','aria-hidden':true},h('i',{className:'orb-ring'}),h('i',{className:'orb'}),h('i',{className:'orb-ring front'}),
    ...Array.from({length:9},(_,i)=>h('i',{className:'pin-star',key:i,style:{top:(10+i*31%83)+'%',left:(1+i*47%99)+'%',width:(i%4===2?12:5)+'px'}})))
  }
- const header=(title,actions,skin)=>div('ag-header',div('u-headline',tag('h1','',title,h(star))),h(Chooser,{skin}),div('ag-actions',...actions));
+ const header=(title,actions,skin)=>div('ag-header',div('u-headline',tag('h1','',title,h(star))),div('ag-actions',...actions));
  function Head({ctx,widgets,open,skin}){
    return header(widgets?"Widget’lar":"Takvim",widgets?[
     btn('ag-soft','Takvim',()=>ctx.go('calendar'),[icon('date'),sp('ag-label','Takvim')]),
-    btn('ag-primary','Widget’ları düzenle',()=>open({kind:'design'}),[icon('tune'),sp('','Düzenle')])
+
    ]:[
     btn('ag-soft ag-widget-link','Widget’lar',()=>ctx.go('widgets'),[icon('grid'),sp('ag-label','Widget’lar')]),
-    btn('ag-soft ag-bell','Hatırlatıcılar',()=>open({kind:'bell'}),icon('bell')),
+
     btn('ag-primary','Yeni plan',()=>open({kind:'task'}),[icon('plus'),sp('','Yeni plan')])
    ],skin)
  }
@@ -225,9 +226,21 @@ window.UniAgenda = function({R,dialog,days,exams,outputs,snippets,id,star,types,
  const themes={pine:'Orman',clay:'Gün batımı',moon:'Gece'};
  function Design({current,setDesign,onClose,skin}){
   const [data,change]=state(current);
-  return h(dialog,{title:'Widget’ları düzenle',onClose,actions:[btn('ag-soft','Vazgeç',onClose,'Vazgeç'),btn('ag-primary','Kaydet',()=>{setDesign(data);onClose()},'Kaydet')]},
-   skin.pref.mode==='book'&&tag('b','','Takvim ve sayaç manzarası'),skin.pref.mode==='book'&&div('ag-design',...Object.entries(themes).map(([k,v])=>btn('ag-choice ag-'+k+(k===data.tone?' active':''),v,()=>change({...data,tone:k}),[div('ag-scene',h(Vista)),sp('',v)],{'aria-pressed':k===data.tone}))),
-   ...Object.entries(sections).map(([k,v])=>tag('label','switch',sp('',v),h('input',{type:'checkbox',role:'switch',checked:!data.off.includes(k),disabled:data.off.length===4&&!data.off.includes(k),onChange:e=>change({...data,off:e.target.checked?data.off.filter(x=>x!==k):[...data.off,k]})}),h('i',{'aria-hidden':true}))))
+  const calendar=useSkin(false,true),widgets=useSkin(true,true);
+  const [cal,changeCal]=state(calendar.pref),[wid,changeWid]=state(widgets.pref);
+  const save=()=>{
+   setDesign(data);
+   try{
+    localStorage.setItem(styleKey,JSON.stringify(cal));
+    localStorage.setItem('uniquenot.widgets.v1',JSON.stringify(wid));
+   }catch{}
+   onClose()
+  };
+  return h(dialog,{title:'Takvim ve widget ayarları',onClose,actions:[btn('ag-soft','Vazgeç',onClose,'Vazgeç'),btn('ag-primary','Kaydet',save,'Kaydet')]},
+   div('study-looks',tag('b','','Takvim görünümü'),h(Chooser,{skin:{pref:cal,set:changeCal,choices:looks}}),
+     tag('b','','Widget görünümü'),h(Chooser,{skin:{pref:wid,set:changeWid,choices:widgetLooks}})),
+   (cal.mode==='book'||wid.mode==='book')&&tag('b','','Manzara'),(cal.mode==='book'||wid.mode==='book')&&div('ag-design',...Object.entries(themes).map(([k,v])=>btn('ag-choice ag-'+k+(k===data.tone?' active':''),v,()=>change({...data,tone:k}),[div('ag-scene',h(Vista)),sp('',v)],{'aria-pressed':k===data.tone}))),
+   tag('b','','Görünen widget’lar'),...Object.entries(sections).map(([k,v])=>tag('label','switch',sp('',v),h('input',{type:'checkbox',role:'switch',checked:!data.off.includes(k),disabled:data.off.length===4&&!data.off.includes(k),onChange:e=>change({...data,off:e.target.checked?data.off.filter(x=>x!==k):[...data.off,k]})}),h('i',{'aria-hidden':true}))))
  }
  function Deck({cards,quiz,ctx,active}){
   const [index,setIndex]=state(0),[back,flip]=state(false),p=R.useRef(null);
@@ -409,5 +422,8 @@ window.UniAgenda = function({R,dialog,days,exams,outputs,snippets,id,star,types,
    modal&&(modal.kind==='design'?h(Design,{skin,current:prefs,setDesign:v=>ctx.update(d=>{d.agendaWidgets=v}),onClose:()=>set(null)}):h(PlanEditor,{ctx,opts:modal,today,onClose:()=>set(null),onDate:()=>{}}))
   )
  }
- return {Calendar,Widgets}
+ function Preferences({ctx,onClose,reminder}){
+  return reminder?h(Reminder,{ctx,onClose}):h(Design,{current:{tone:'pine',off:[],...ctx.state.agendaWidgets},setDesign:v=>ctx.update(d=>{d.agendaWidgets=v}),onClose})
+ }
+ return {Calendar,Widgets,Preferences}
 };

@@ -131,7 +131,7 @@ part=part.replaceAll(esc('başka derse taşı'),"başka deftere taşı").replace
 js=js.slice(0,startLabels)+part;
 // Keep the original embedded not. mark and browser icon.
 // Calendar and widgets use the same course records, tasks and navigation as the original app.
-between('function UWa({ctx:e})','function YWa({openLegal:e})','const {Calendar:UWa,Widgets:TWa}=window.UniAgenda({R:It.default,dialog:wE,days:Kh,exams:JRe,outputs:Ni,snippets:fpA,id:ld,star:UniquePaper.Star,types:p4A,chooseIcon:UniquePaper.chooseIcon,Drawing:UniquePaper.Drawing});');
+between('function UWa({ctx:e})','function YWa({openLegal:e})','const {Calendar:UWa,Widgets:TWa,Preferences:AgendaPreferences}=window.UniAgenda({R:It.default,dialog:wE,days:Kh,exams:JRe,outputs:Ni,snippets:fpA,id:ld,star:UniquePaper.Star,types:p4A,chooseIcon:UniquePaper.chooseIcon,Drawing:UniquePaper.Drawing});');
 // The existing solver, storage, scene editor and PDF export stay in the app.
 between('function xWa({ctx:e})','async function FWa(e)', 'const {SolvePage:xWa,Reader:QsReader,Switch:QsSwitch}=window.UniSolve({R:It.default,Menu:s3,Confirm:o3,remove:pE,load:pC,Thumb:EN,trash:i0,pen:Nh});');
 const viewer=js.indexOf('function SWa({ctx:e})');
@@ -176,7 +176,7 @@ one('getSceneElements:this.getSceneElements,getAppState:()=>this.state','getScen
 // Keep the existing account operations, authorization, and notebook dialogs.
 between('function nWa(){','const UniquePaper=', '');
 one('function uWa({route:e,go:t,state:A,back:a})',
- 'const {Clock:NookClock,Radio:nWa,Profile:NookProfile,Edit:MWa,Mark:NookMark}=window.UniNook.ui({R:It.default,paper:UniquePaper,Dialog:wE,radio:iWa,stations:Poe,license:VEA,exams:g0e,days:Kh,format:Mx,colors:Ph,auth:li});function uWa({route:e,go:t,state:A,back:a})');
+ 'const {Clock:NookClock,Radio:nWa,Profile:NookProfile,Edit:MWa,Mark:NookMark}=window.UniNook.ui({R:It.default,paper:UniquePaper,AgendaPrefs:props=>It.default.createElement(AgendaPreferences,props),Dialog:wE,radio:iWa,stations:Poe,license:VEA,exams:g0e,days:Kh,format:Mx,colors:Ph,auth:li});function uWa({route:e,go:t,state:A,back:a})');
 one('A.profile.name}`,children:n','A.profile.name}`,children:(0,J.jsx)(NookMark,{profile:A.profile})');
 between('function RWa({ctx:e})','n?.t==="edit"&&(0,J.jsx)(MWa,',
  'function RWa({ctx:e}){let{state:t,update:A,go:a,reset:r,synced:i}=e,[n,u]=It.useState(null),o=t.profile;return(0,J.jsxs)(J.Fragment,{children:[(0,J.jsx)(NookProfile,{ctx:e,dialog:u}),');
@@ -210,6 +210,7 @@ one('C=!i&&Lh(e,a);return(0,Ta.jsxs)("div",{className:"panelColumn",children:[',
 one('&&A("changeStrokeWidth"),(e.activeTool.type==="freedraw"', '&&A("changeStrokeWidth"),writing&&notes.render("size",e),(e.activeTool.type==="freedraw"');
 require('./defter-koruma.cjs')(one,js);
 require('./tuval.cjs')(one,js);
+require('./study.cjs')(one,js);
 const checkConfig = `if (!window.NOT_CONFIG?.supabaseUrl || !window.NOT_CONFIG?.supabaseAnonKey) {
  const screen = document.createElement('main');
  screen.className = 'authwrap';
@@ -240,7 +241,7 @@ const skin=content.replace(/([^{}]+)\{([^{}]*)\}/g,(whole,sel,rules)=>{
 });
 put('app.css',prefix+skin);
 const html=upstream('index.html').replace('#F5F6F8','#ffffff').replace('href="app.css">','href="app.css">\n<link rel="stylesheet" href="paper.css">\n<script src="paper.js"></script>\n<link rel="stylesheet" href="agenda.css">\n<script src="agenda.js"></script>\n<link rel="stylesheet" href="solve.css">\n<script src="solve.js"></script>\n<link rel="stylesheet" href="studio.css">\n<script src="studio.js"></script>\n<link rel="stylesheet" href="nook.css">\n<script src="nook.js"></script>\n<link rel="stylesheet" href="ink.css">\n<script src="ink.js"></script>');
-put('index.html',html);
+put('index.html',html.replace('</head>','<link rel="stylesheet" href="study.css">\n<script src="study.js"></script>\n</head>'));
 put('manifest.webmanifest',upstream('manifest.webmanifest').replace('Kaynağından el çizimi not, test, klasik sınav ve bilgi kartı','Derslerini, projelerini ve günlük notlarını kişiselleştirebildiğin defterlerde düzenle.').replaceAll('#F5F6F8','#ffffff'));
 for(const [name,body] of files){
  const output=path.join(root,name);

@@ -35,7 +35,7 @@ window.UniNook=(()=>{
      oscillator.start(start);oscillator.stop(stop)
    }
  }
- function ui({R,paper,Dialog,radio,stations,license,exams,days,format,colors,auth}){
+ function ui({R,paper,AgendaPrefs,Dialog,radio,stations,license,exams,days,format,colors,auth}){
  const {createElement:h,useState:state,useEffect:effect,useRef:ref}=R
  const el=(tag,cls,...kids)=>h(tag,{className:cls},...kids)
  const div=(cls,...kids)=>el('div',cls,...kids),sp=(cls,...kids)=>el('span',cls,...kids)
@@ -161,6 +161,7 @@ const sleeves={
   return act?btn('nk-pref',label,act,inside,opts):div('nk-pref',inside)
  }
  function Prefs({ctx,dialog}){
+   const [preferences,showPrefs]=state('')
    const {reminders:rem={},usage}=ctx.state
    const [current]=radio()
    const [night,theme]=state(document.documentElement.dataset.paper==='night')
@@ -171,8 +172,9 @@ const sleeves={
    return el('aside','nk-settings',
     el('section','',div('nk-sectionhead',el('h2','','Tercihler')),div('nk-prefs',
      row('music','Çalışma radyosu',()=>document.querySelector('.nk-radio-trigger')?.click(),sp('nk-linkaudio',current.playing&&h(Eq),stations.find(i=>i.id===current.station)?.name)),
-     row('widgets','Widget’lar',()=>ctx.go('widgets')),
-     row('bell','Hatırlatıcılar',()=>ctx.go('calendar'),r.join(', ')||'Kapalı'),
+     row('widgets','Takvim ve widget ayarları',()=>showPrefs('look')),
+     row('widgets','Widget’ları aç',()=>ctx.go('widgets')),
+     row('bell','Hatırlatıcılar',()=>showPrefs('bell'),r.join(', ')||'Kapalı'),
      row('moon','Koyu tema',()=>paper.changeTheme(night?'day':'night'),sp('nk-switch'),{role:'switch','aria-checked':night}))),
     el('section','',div('nk-sectionhead',el('h2','','Hesap ve veriler')),div('nk-prefs',
      ctx.authUser&&row('email','E-posta',null,ctx.authUser.email),
@@ -180,6 +182,7 @@ const sleeves={
      row('doc','Oluşturulan çıktı',null,String(usage?.count||0)),
      row('privacy','Veriler ve gizlilik',()=>set(true)),
      auth&&row('logout','Çıkış yap',()=>auth.auth.signOut()))),
+    preferences&&h(AgendaPrefs,{ctx,reminder:preferences==='bell',onClose:()=>showPrefs('')}),
     open&&h(Dialog,{title:'Veriler ve gizlilik',onClose:()=>set(false)},div('nk-private',
      row('doc','Aydınlatma metni',()=>{set(false);ctx.openLegal('aydinlatma')},'KVKK'),
      row('privacy','Çerez politikası',()=>{set(false);ctx.openLegal('cerez')}),

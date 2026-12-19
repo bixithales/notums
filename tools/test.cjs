@@ -9,18 +9,26 @@ const js=raw.replace(/li=!window\.claude&&Ise\.supabaseUrl.*?:null;async functio
 assert(js!==raw && js.includes('function useCheckedNotebook('));
 const errors=[];
 async function test(b,mode){
- const c=await b.newContext({serviceWorkers:'block',locale:'tr-TR',viewport:{width:1120,height:820}});
+ const c=await b.newContext({hasTouch:mode==='study-import',serviceWorkers:'block',locale:'tr-TR',viewport:{width:1120,height:820}});
  if(mode==='phone')await c.setDefaultTimeout(10000);
  const p=await c.newPage();p.setDefaultTimeout(12000);
  if(mode==='phone')await p.setViewportSize({width:390,height:844});
  const missing=[];
  p.on('response',res=>{if(res.status()===404)missing.push(new URL(res.url()).pathname)});
  p.on('pageerror',e=>errors.push(mode+': '+e.message.slice(0,120)));
+ const study=mode.startsWith('study-');
+ const aiRequests=[];
  const isCanvas=mode.startsWith('scene');
  await c.route('**/*',async route=>{
    const u=new URL(route.request().url());
    if(u.hostname!=='localtest.invalid')return route.abort();
    const n=u.pathname==='/'?'index.html':u.pathname.slice(1);
+   if(study&&n==='api/claude'){
+     const prompt=route.request().postDataJSON().prompt;aiRequests.push(prompt);
+     const text=prompt.includes('JSON ver')?JSON.stringify({title:'Hücre zarı',subtitle:'Taşıma mekanizmaları',sections:[{head:'Difüzyon',lines:['Maddeler yoğunluk farkıyla hareket eder.','ATP harcanmaz.']},{head:'Aktif taşıma',lines:['Enerji gerektirir.','Örnek olarak sodyum pompası.']}]}):'Difüzyon enerji harcamaz.';
+     const chunk={type:'content_block_delta',delta:{text}};
+     return route.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify(chunk)+'\n\n'});
+   }
    if(mode==='login') {const file=path.resolve(root,n);if(file.startsWith(root+path.sep)&&fs.existsSync(file))return route.fulfill({path:file}); return route.fulfill({status:404,body:''})}
    if(mode!=='unconfigured'){
      if(n==='config.js')return route.fulfill({contentType:'text/javascript',body:'window.NOT_CONFIG={supabaseUrl:"https://stub.invalid",supabaseAnonKey:"stub"};'});
@@ -33,16 +41,19 @@ async function test(b,mode){
  try{
  await p.addInitScript(mode=>{
   const state={v:2,updatedAt:Date.now(),profile:{name:'Yerel deneme',school:'',year:'',term:''},courses:[{name:'Örnek ders',id:'c1',topics:[],exams:[],color:'sky'}],todos:[],reminders:{}};
-  if(mode==='tablet'||mode==='phone'){
+  if(mode==='tablet'||mode==='phone'||mode.startsWith('study-')){
    const last=sessionStorage.getItem('teststate');
    if(last)Object.assign(state,JSON.parse(last));
   }
   window.record={reads:0,writes:[]};
   window.sceneWrites=[];
+  window.testScenes={};
+  if(mode==='study-shelf')state.courses[0].topics=[{id:'t2',name:'Hücre biyolojisi',outputs:{note:['Hücre zarı','Mitokondri','Çekirdek'].map((title,i)=>({id:'n'+i,at:Date.now(),paper:'cizgili',data:{title,sections:[{head:'Kavramlar',blocks:[{type:'box',lines:['Birinci madde','İkinci madde']}]}]}}))},updated:Date.now()}];
   if(mode.startsWith('scene')) state.courses[0].topics=[{id:'t1',name:'Deneme tuvali',outputs:{},hasOwn:true,paper:'kareli',updated:Date.now()}];
   if(mode==='stale'||mode==='missing-with-cache')localStorage.setItem('notatolyesi.v2:demo-user',JSON.stringify({...state,courses:[{name:'Eski ders',id:'old',topics:[],exams:[]}]}));
-  window.localFixture={auth:{getSession:async()=>({data:{session:{user:{id:'demo-user',user_metadata:{name:'Yerel deneme'}}}}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},from(table){return {select(){return this},eq(){return this},async maybeSingle(){
+  window.localFixture={auth:{getSession:async()=>({data:{session:{user:{id:'demo-user',user_metadata:{name:'Yerel deneme'}}}}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},from(table){return {select(){return this},eq(field,key){if(field==='key')this.key=key;return this},async maybeSingle(){
    if(table==='user_scenes'){
+     if(mode.startsWith('study-'))return {data:window.testScenes[this.key]?{data:structuredClone(window.testScenes[this.key])}:null,error:null};
      if(mode==='scene-fail')return {data:null,error:{message:'offline'}};
      if(mode==='scene-missing')return {data:null,error:null};
      return {data:{data:{elements:[],files:{}}},error:null}
@@ -56,11 +67,12 @@ async function test(b,mode){
     if(mode==='new'||mode==='missing-with-cache')return {data:null,error:null,status:200};
    }
    return {data:{data:structuredClone(state)},error:null};
-  },async upsert(row){if(table==='user_scenes'){window.sceneWrites.push(row.key);await new Promise(r=>setTimeout(r,650));return {error:mode==='scene-error-save'?{message:'offline'}:null}}
+  },async upsert(row){if(table==='user_scenes'){window.sceneWrites.push(row.key);window.testScenes[row.key]=structuredClone(row.data);await new Promise(r=>setTimeout(r,650));return {error:mode==='scene-error-save'?{message:'offline'}:null}}
    sessionStorage.setItem('teststate',JSON.stringify(row.data));
    window.record.writes.push(['upsert',table,row.data.courses.length]);return {error:null}},async insert(row){window.record.writes.push(['insert',table,row.data.courses.length]);return {error:null}}}}};
  },mode);
  await p.goto('http://localtest.invalid/',{waitUntil:'domcontentloaded'});
+ if(study){await require('./study-test.cjs')({b,c,p,mode,aiRequests});return}
  if(mode==='unconfigured'){await p.getByText(/Bağlantı ayarları yüklenemedi/).waitFor();return}
  if(mode==='login'){
   await p.locator('.authcard input').first().waitFor();
@@ -146,7 +158,7 @@ async function test(b,mode){
 (async()=>{
  const b=await chromium.launch({channel:'chrome',headless:true});
  try{
- const cases=process.argv.length>2?process.argv.slice(2):['good','new','error','stale','reject','malformed','missing-with-cache','unconfigured','login','scene-missing','scene-fail','scene-save','scene-error-save','tablet','phone'];
+ const cases=process.argv.length>2?process.argv.slice(2):['good','new','error','stale','reject','malformed','missing-with-cache','unconfigured','login','scene-missing','scene-fail','scene-save','scene-error-save','tablet','phone','study-doc','study-import','study-mobile','study-settings','study-chat','study-shelf','study-direct','study-photo'];
  for(let i=0;i<cases.length;i+=3){
   const batch=await Promise.allSettled(cases.slice(i,i+3).map(async m=>{await test(b,m);console.log('OK',m)}));
   batch.forEach(r=>{if(r.status==='rejected')process.exitCode=1})

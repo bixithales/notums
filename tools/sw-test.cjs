@@ -5,7 +5,7 @@ const root=path.resolve(__dirname,'..'), origin='https://notums.invalid';
 const handlers={}, deleted=[],paths=[];
 const api={location:{origin},addEventListener(name,fn){handlers[name]=fn}};
 const cache={addAll:async files=>paths.push(...files), put:async()=>{}};
-const caches={open:async()=>cache,keys:async()=>['unrelated','notatolyesi-v1','notums-ui-v17'],delete:async k=>deleted.push(k),match:async()=>new Response('local')};
+const caches={open:async()=>cache,keys:async()=>['unrelated','notatolyesi-v1','notums-ui-v18'],delete:async k=>deleted.push(k),match:async()=>new Response('local')};
 const runtime={self:api,caches,URL,fetch:async()=>{throw Error('offline')}};
 vm.runInNewContext(fs.readFileSync(path.join(root,'sw.js'),'utf8'),runtime);
 const waits=[];
