@@ -8,6 +8,8 @@ function useCheckedNotebook(account) {
   const [saveErr, setSaveErr] = Th.useState(null);
   const [attempt, setAttempt] = Th.useState(0);
   const active = Th.useRef(null);
+  // A document is complete only after both its scene and its notebook index are acknowledged.
+  const pendingImport = Th.useRef(null);
 
   Th.useEffect(() => {
     const token = {ready:false, loaded:null, firstInsert:false, user:account.id};
@@ -43,7 +45,12 @@ function useCheckedNotebook(account) {
         setReadError(true);
       }
     })();
-    return () => { token.ready = false; if (active.current === token) active.current = null; };
+    return () => {
+      token.ready = false;
+      pendingImport.current?.finish(false);
+      pendingImport.current=null;
+      if (active.current === token) active.current = null;
+    };
   }, [account.id,attempt]);
 
   Th.useEffect(() => {
@@ -54,17 +61,26 @@ function useCheckedNotebook(account) {
       RO('state:'+token.user,async () => {
         if (!token.ready || active.current !== token) return;
         const row = {user_id:token.user, data:state, updated_at:new Date().toISOString()};
+        const pending=pendingImport.current;
+        const confirm=ok=>{
+          if(pending && pendingImport.current===pending && pending.present(state)){
+            pendingImport.current=null;
+            pending.finish(ok);
+          }
+        };
         try {
           const table = li.from('user_state');
           const saved = token.firstInsert ? await table.insert(row) : await table.upsert(row);
           if (!saved || saved.error) throw Error('write');
           token.firstInsert = false;
           if (active.current === token) setSaveErr(null);
+          confirm(true);
         } catch {
+          confirm(false);
           if (active.current === token) setSaveErr('Defterler buluta kaydedilemedi. Bu sekmeyi açık tut ve bağlantını kontrol et.');
         }
       });
-    },1000);
+    },pendingImport.current?0:1000);
     return () => clearTimeout(timer);
   },[state,key,account.id]);
 
@@ -74,7 +90,12 @@ function useCheckedNotebook(account) {
     fn(next); next.updatedAt = Date.now(); return next;
   }),[]);
   const reset = Th.useCallback(() => setState(old => old ? {...nO(old.profile),updatedAt:Date.now()} : old), []);
-  return {state,update,reset,synced:'bulut',saveErr,readError,retryRead:()=>setAttempt(x=>x+1)};
+  const indexImport=(change,present)=>new Promise(finish=>{
+    if(!active.current?.ready||pendingImport.current)return finish(false);
+    pendingImport.current={present,finish};
+    update(change);
+  });
+  return {state,update,indexImport,reset,synced:'bulut',saveErr,readError,retryRead:()=>setAttempt(x=>x+1)};
 }
 
 function readFailureScreen(retry) {

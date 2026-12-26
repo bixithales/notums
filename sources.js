@@ -1,5 +1,5 @@
 /* Explicit source selection. Only the chosen entry is resolved at send time. */
-window.UniSources=function({R,Dialog,load,plain,readPdf,raster,recognize,err,Options,defaults,kinds,id,importFile,saveCanvas}) {
+window.UniSources=function({R,Dialog,load,plain,readPdf,raster,recognize,err,Options,defaults,kinds,id,importFile,saveCanvas,render}) {
  const {createElement:h,useState:state,useEffect:effect,useRef:ref}=R
  const accept='application/pdf,image/png,image/jpeg,image/webp,.pdf'
  const clip=(text,n=120000)=>String(text||'').trim().slice(0,n)
@@ -19,7 +19,7 @@ window.UniSources=function({R,Dialog,load,plain,readPdf,raster,recognize,err,Opt
    return await imageText(await raster(parsed.doc,10),signal)
   }finally{await parsed.doc.destroy()}
  }
- async function documentText(t,d,signal,kind='doc',part=null){
+ async function documentText(t,d,signal,kind='doc',part=null,handwriting=false){
   const scene=await load(t,kind,d,{strict:true})
   const skip=new Set((d?.imports||[]).flatMap(item=>item.ids))
   const only=part&&new Set(part.ids)
@@ -27,6 +27,13 @@ window.UniSources=function({R,Dialog,load,plain,readPdf,raster,recognize,err,Opt
   const chunks=[],images=[],positions=[]
   for(const [index,page] of sheets.entries()){
    if(only?!only.has(page.fileId):skip.has(page.fileId))continue
+   if(signal.aborted)throw Error('Durduruldu')
+   if(handwriting){
+    if(images.length>=10)throw Error('Tek seferde en fazla 10 sayfa okunabilir.')
+    images.push(await render(scene,index,'image/jpeg',Math.min(.63,1600/page.height)))
+    positions.push(index+1)
+    continue
+   }
    const line=(scene.lines?.[index]||[]).map(l=>l.t).filter(Boolean).join('\n')
    if(line.trim()){chunks.push(line);continue}
    if(page.fileId?.startsWith('paper-'))continue
@@ -47,8 +54,24 @@ window.UniSources=function({R,Dialog,load,plain,readPdf,raster,recognize,err,Opt
   const stored=[...(t.sourceArchive||[]),t.source].filter(s=>s?.text)
   for(const [i,d] of docs.entries()){
    const linked=d.sourceKey&&stored.find(s=>s.key===d.sourceKey)
-   entries.push({key:'doc/'+d.id,label:describe('Belge '+(i+1),d.name),detail:d.pages+' sayfa',read:signal=>linked?linked.text:documentText(t,d,signal)})
+   entries.push({key:'doc/'+d.id,label:describe('Belge '+(i+1),d.name),detail:d.pages+' sayfa'+(d.transferKey?' · '+d.fromApp:''),read:signal=>linked?linked.text:documentText(t,d,signal,'doc',null,!!d.vectorCount)})
+   if(d.transferKey&&d.text&&!d.vectorCount)entries.push({key:'ink/'+d.id,label:describe('El yazısı dahil',d.name),detail:'Sayfa görüntülerini yapay zekâya gönderir',read:signal=>documentText(t,d,signal,'doc',null,true)})
   }
+  const imported=docs.filter(d=>d.transferKey&&d.text&&!d.vectorCount)
+  if(imported.length>1)entries.unshift({key:'archive/'+t.id,label:describe('Aktarılan metinler',t.name),detail:imported.length+' belge · Sadece metin katmanı',
+   read:async signal=>{
+    let text=''
+    for(const doc of imported){
+     if(signal.aborted)throw Error('Durduruldu')
+     const scene=await load(t,'doc',doc,{strict:true})
+     const appended=new Set((doc.imports||[]).flatMap(part=>part.ids))
+     const pages=scene.elements.filter(x=>x.customData?.paper&&!x.isDeleted).sort((a,b)=>a.y-b.y)
+     const content=pages.map((p,i)=>appended.has(p.fileId)?'':(scene.lines?.[i]||[]).map(line=>line.t).join(' ')).join('\n').trim()
+     if(content)text+='\n'+doc.name+'\n'+content+'\n'
+     if(text.length>60000)throw Error('Bu konu tek istek için uzun. Ayrı bir belge seç.')
+    }
+    return text
+   }})
   const addParts=(kind,item,parts)=>{
    for(const [i,part] of (parts||[]).entries()){
     entries.push({key:'part/'+part.id,label:describe('Tuval eki '+(i+1),part.name),detail:part.ids.length+' sayfa',read:signal=>documentText(t,item,signal,kind,part)})

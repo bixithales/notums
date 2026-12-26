@@ -32,3 +32,13 @@ Tarayıcı testleri oturumu ve veritabanı yanıtlarını taklit eder. Harici a�
 5. Birleştirmeden önce üretim config.js değerlerinin korunduğunu ve sunucu ayarlarıyla eşleştiğini doğrula. Geçişte not açıkken kullanıcıyı yenilemeye zorlama. Önceki başarılı dağıtımı geri dönüş için sakla.
 
 Bu dal çevrimdışı eşitleme, otomatik yedekleme veya cihazlar arasında çakışma çözümü sağlamaz. Web uygulamasının dosyalarını geri almak veritabanını geri yüklemez.
+
+## Defterlerim → Notları taşı
+
+- Yeni hesapta “Eski notlarını taşı” seçeneği görünür. Dışa aktarım yolunu gösteren uygulama adı bir rehberdir. Üçüncü taraf hesabına giriş yapılmaz. Goodnotes ve Notability gibi uygulamalar için PDF veya PDF içeren ZIP kullan. Sesler ve uygulamaya özel yedekler aktarılmaz.
+- ZIP içindeki ilk klasör defter, sonraki klasörler konu adını oluşturur. Klasörsüz dosyalar için varsayılan defter “Aktarılan notlar” olur. Konu yoksa dosya adı önerilir. Önizlemede seçimleri ve adları denetle. Var olan defter de seçilebilir.
+- Dosya başına 80 MB, seçim başına 250 MB ve açılmış içerik toplamında 500 MB sınırı uygulanır. Standart ZIP içinde sıkıştırılmamış veya Deflate kullanılan üyeler desteklenir. PDF üst sınırı 2.000 sayfadır. Uzun belgeler en çok onar sayfalık parçalara ayrılır. Düz metin, HTML ve Markdown UTF-8 metin olarak alınır. Excalidraw biçiminde yalnız temel çizimler, yazı ve kalem izleri desteklenir. Karmaşık çizimler için PDF veya PNG kullan.
+- Varsayılan PDF kaydı sayfanın görsel kopyası ve okunabilen metin satırlarıdır. Düzenlenebilir çizgi seçeneği deneysel olarak yalnızca desteklenen Ink açıklamalarını içeren sayfalarda çalışır. Gömülü yazı sabit kalır. Orijinal dosyaları sakla. Dışa aktarılmış PDF ile içe alınmış sayfaları karşılaştır.
+- Aktarımda yapay zekâ çağrılmaz. Yalnızca bir kaynak seçip AI işlemi başlattığında ilgili metin veya görüntüler işlenir. Konu içindeki birden fazla aktarılmış metin katmanı en fazla 60.000 karaktere kadar birlikte seçilebilir. El yazısı içeren belgeler için tek belge seç. OCR sonucu hatalı olabilir.
+- Kaydetme sırasında önce sahne, sonra defter dizini sunucuya yazılır. Bunlar iki ayrı işlemdir. Dizinin kaydı başarısız olursa sekmeyi kapatmadan yeniden dene. Ani kapanma, dizine bağlanmamış sahne bırakabilir. Aynı konudaki aynı dosyanın aynı sayfa aralığı tekrar yüklenmez. Test sırasında diğer cihazlarda aynı hesabı düzenleme.
+- ZIP okuma ve toplam hesabı archive.js, sayfa dönüştürme transfer-pages.js, arayüz ve kayıt transfer.js içindedir. HTTPS veya localhost gerekir. Yeni sunucu anahtarı, servis veya tablo gerekmez. Yeni tarayıcı testleri tools/transfer-test.cjs içindedir ve varsayılan test dizisine dahildir.

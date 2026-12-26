@@ -9,7 +9,8 @@ module.exports=async({c,p,mode,aiRequests})=>{
   await p.screenshot({path:path.join(process.env.NOTUMS_SHOTS,name+'.png')});
  };
  const fits=async()=>assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
- await text('Örnek ders').waitFor();
+ await text(mode==='study-transfer-first'?'Henüz defterin yok':'Örnek ders').waitFor();
+ if(mode.startsWith('study-transfer'))return require('./transfer-test.cjs')({c,p,mode,aiRequests,button,text,shot,fits});
  if(await button('Tamam').count())await button('Tamam').click();
  if(['study-pick','study-attach','study-canvas-files'].includes(mode))return require('./sources-test.cjs')({c,p,mode,aiRequests,button,text,shot,fits});
  if(mode==='study-settings'){

@@ -212,6 +212,13 @@ require('./defter-koruma.cjs')(one,js);
 require('./tuval.cjs')(one,js);
 require('./study.cjs')(one,js);
 require('./sources.cjs')(one,js);
+one('const Sources=window.UniSources({R:', 'const Sources=window.UniSources({render:TRe,R:');
+one('const Study=window.UniStudy({Sources,R:',
+ 'const Transfer=window.NotTransfer({R:It.default,Dialog:wE,id:ld,pages:window.NotPages({pdf:data=>{ZIA();return dx.getDocument({data,isEvalSupported:false,stopAtErrors:true})},lines:kPa,width:ud,pack:batch=>B4A([{type:"application/pdf"}],async()=>batch),stroke:tWe,shapes:Rh}),write:(owner,tid,item,scene)=>{if(!li||!owner||gx!==owner)return false;return new Promise(done=>aQ(tid,yE("doc",item),scene,done))}});const Study=window.UniStudy({Sources,R:');
+one('saveErr:n,readError:blockedRead','indexImport,saveErr:n,readError:blockedRead');
+one('update:a,reset:r,synced:i,route:l,go:F','update:a,indexImport,reset:r,synced:i,route:l,go:F');
+one('(0,J.jsx)(LA,{kind:"pri",icon:rg,onClick:()=>s({type:"new"}),children:"Yeni defter"})',
+ '(0,J.jsx)(Transfer,{ctx:e}),(0,J.jsx)(LA,{kind:"pri",icon:rg,onClick:()=>s({type:"new"}),children:"Yeni defter"})');
 const checkConfig = `if (!window.NOT_CONFIG?.supabaseUrl || !window.NOT_CONFIG?.supabaseAnonKey) {
  const screen = document.createElement('main');
  screen.className = 'authwrap';
@@ -242,7 +249,7 @@ const skin=content.replace(/([^{}]+)\{([^{}]*)\}/g,(whole,sel,rules)=>{
 });
 put('app.css',prefix+skin);
 const html=upstream('index.html').replace('#F5F6F8','#ffffff').replace('href="app.css">','href="app.css">\n<link rel="stylesheet" href="paper.css">\n<script src="paper.js"></script>\n<link rel="stylesheet" href="agenda.css">\n<script src="agenda.js"></script>\n<link rel="stylesheet" href="solve.css">\n<script src="solve.js"></script>\n<link rel="stylesheet" href="studio.css">\n<script src="studio.js"></script>\n<link rel="stylesheet" href="nook.css">\n<script src="nook.js"></script>\n<link rel="stylesheet" href="ink.css">\n<script src="ink.js"></script>');
-put('index.html',html.replace('</head>','<link rel="stylesheet" href="study.css">\n<script src="sources.js"></script>\n<script src="study.js"></script>\n</head>'));
+put('index.html',html.replace('</head>','<link rel="stylesheet" href="study.css">\n<link rel="stylesheet" href="transfer.css">\n<script src="archive.js"></script>\n<script src="transfer-pages.js"></script>\n<script src="transfer.js"></script>\n<script src="sources.js"></script>\n<script src="study.js"></script>\n</head>'));
 put('manifest.webmanifest',upstream('manifest.webmanifest').replace('Kaynağından el çizimi not, test, klasik sınav ve bilgi kartı','Derslerini, projelerini ve günlük notlarını kişiselleştirebildiğin defterlerde düzenle.').replaceAll('#F5F6F8','#ffffff'));
 for(const [name,body] of files){
  const output=path.join(root,name);

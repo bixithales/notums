@@ -19,7 +19,7 @@ function respond(url,init){
  handlers.install({waitUntil});
  handlers.activate({waitUntil});
  await Promise.all(waits);
- assert.deepEqual(deleted,['notatolyesi-v1']);
+  assert.deepEqual(deleted,['notatolyesi-v1','notums-ui-v19']);
  for(const name of paths) assert(fs.existsSync(path.join(root,name)),name);
  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
  for(const [,name] of html.matchAll(/(?:src|href)="([a-z0-9.-]+)"/g)){

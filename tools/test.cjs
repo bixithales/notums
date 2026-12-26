@@ -64,14 +64,14 @@ async function test(b,mode){
     if(mode==='error'||mode==='stale')return {data:null,error:{message:'Yapay okuma hatası'}};
     if(mode==='reject')throw Error('Simulated network error');
     if(mode==='malformed')return {data:{data:{}},error:null};
-    if(mode==='new'||mode==='missing-with-cache')return {data:null,error:null,status:200};
+    if(mode==='new'||mode==='study-transfer-first'||mode==='missing-with-cache')return {data:null,error:null,status:200};
    }
    return {data:{data:structuredClone(state)},error:null};
   },async upsert(row){if(table==='user_scenes'){window.sceneWrites.push(row.key);window.testScenes[row.key]=structuredClone(row.data);await new Promise(r=>setTimeout(r,650));return {error:mode==='scene-error-save'?{message:'offline'}:null}}
    sessionStorage.setItem('teststate',JSON.stringify(row.data));
    window.record.writes.push(['upsert',table,row.data.courses.length]);return {error:null}},async insert(row){window.record.writes.push(['insert',table,row.data.courses.length]);return {error:null}}}}};
  },mode);
- await p.goto('http://localtest.invalid/',{waitUntil:'domcontentloaded'});
+ await p.goto('https://localtest.invalid/',{waitUntil:'domcontentloaded'});
  if(study){await require('./study-test.cjs')({b,c,p,mode,aiRequests});return}
  if(mode==='unconfigured'){await p.getByText(/Bağlantı ayarları yüklenemedi/).waitFor();return}
  if(mode==='login'){
@@ -159,9 +159,10 @@ async function test(b,mode){
  const b=await chromium.launch({channel:'chrome',headless:true});
  try{
  const cases=process.argv.length>2?process.argv.slice(2):['good','new','error','stale','reject','malformed','missing-with-cache','unconfigured','login','scene-missing','scene-fail','scene-save','scene-error-save','tablet','phone','study-doc','study-import','study-mobile','study-settings','study-chat','study-shelf','study-direct','study-photo','study-pick','study-attach','study-canvas-files'];
+ if(process.argv.length===2)cases.push('study-transfer','study-transfer-long','study-transfer-error','study-transfer-ink','study-transfer-first');
  for(let i=0;i<cases.length;i+=3){
   const batch=await Promise.allSettled(cases.slice(i,i+3).map(async m=>{await test(b,m);console.log('OK',m)}));
-  batch.forEach(r=>{if(r.status==='rejected')process.exitCode=1})
+   batch.forEach(r=>{if(r.status==='rejected')process.exitCode=1})
  }
  assert.deepEqual(errors,[])
  }finally{await b.close()}

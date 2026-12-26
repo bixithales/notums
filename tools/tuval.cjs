@@ -21,7 +21,7 @@ function sceneWarning(retry,back) {
 function queueScene(user,key,data,done) {
   // Capture the owner before queuing. Never substitute the next account.
   RO(key,async()=>{
-    if (gx!==user) return;
+    if (gx!==user) return done?.(false);
     let failure=null;
     try {
       const result=await li.from('user_scenes').upsert({user_id:user,key,data,updated_at:new Date().toISOString()});
@@ -31,7 +31,7 @@ function queueScene(user,key,data,done) {
         ? 'Çizim kaydedilemedi. Belge çok büyük.'
         : 'Çizim kaydedilemedi. Bu sekmeyi açık tut ve bağlantını kontrol et.';
     }
-    if (gx!==user) return;
+    if (gx!==user) return done?.(false);
     window.dispatchEvent(new CustomEvent('scene-save',{detail:failure}));
     done?.(!failure);
   });
